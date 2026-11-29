@@ -1,6 +1,6 @@
-import * as CodingAgent from "@mariozechner/pi-coding-agent";
-import type { ExtensionAPI } from "@mariozechner/pi-coding-agent";
-import { Key, matchesKey, truncateToWidth } from "@mariozechner/pi-tui";
+import * as CodingAgent from "@oh-my-pi/pi-coding-agent";
+import type { ExtensionAPI } from "@oh-my-pi/pi-coding-agent";
+import { truncate } from "@oh-my-pi/pi-tui/text/width";
 import { execSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -48,6 +48,14 @@ const MODELS_JSON_PATH = (IS_OMP ? ["models.yml", "models.yaml", "models.json"] 
 	.map((name) => join(AGENT_DIR, name))
 	.find(existsSync) ?? join(AGENT_DIR, IS_OMP ? "models.yml" : "models.json");
 const IS_YAML_CONFIG = /\.ya?ml$/i.test(MODELS_JSON_PATH);
+
+// Raw key sequences delivered to a rows object's handleInput in the reactive pi-tui.
+const KEY_UP = "\u001b[A";
+const KEY_DOWN = "\u001b[B";
+const KEY_ENTER = "\r";
+const KEY_ESC = "\u001b";
+const KEY_CTRL_A = "\u0001";
+
 const BUILTIN_PROVIDER_IDS = new Set([
 	"anthropic",
 	"openai",
@@ -273,7 +281,7 @@ async function selectOne(
 				const visibleItems = getVisibleItems();
 				const safeWidth = Math.max(10, width);
 				const lines: string[] = [];
-				const add = (line = "") => lines.push(truncateToWidth(line, safeWidth));
+				const add = (line = "") => lines.push(truncate(line, safeWidth));
 				const border = theme.fg("accent", "─".repeat(safeWidth));
 
 				add(border);
@@ -319,24 +327,24 @@ async function selectOne(
 			},
 			handleInput(data: string) {
 				const visibleItems = getVisibleItems();
-				if (matchesKey(data, Key.up)) {
+				if (data === KEY_UP) {
 					if (visibleItems.length === 0) return;
 					cursor = cursor === 0 ? visibleItems.length - 1 : cursor - 1;
 					refresh();
 					return;
 				}
-				if (matchesKey(data, Key.down)) {
+				if (data === KEY_DOWN) {
 					if (visibleItems.length === 0) return;
 					cursor = cursor === visibleItems.length - 1 ? 0 : cursor + 1;
 					refresh();
 					return;
 				}
-				if (matchesKey(data, Key.enter)) {
+				if (data === KEY_ENTER) {
 					const item = visibleItems[cursor];
 					done(item?.value ?? null);
 					return;
 				}
-				if (matchesKey(data, Key.escape)) {
+				if (data === KEY_ESC) {
 					done(null);
 					return;
 				}
@@ -393,7 +401,7 @@ async function pickMany(
 				const visibleItems = getVisibleItems();
 				const safeWidth = Math.max(10, width);
 				const lines: string[] = [];
-				const add = (line = "") => lines.push(truncateToWidth(line, safeWidth));
+				const add = (line = "") => lines.push(truncate(line, safeWidth));
 				const border = theme.fg("accent", "─".repeat(safeWidth));
 
 				add(border);
@@ -442,19 +450,19 @@ async function pickMany(
 			},
 			handleInput(data: string) {
 				const visibleItems = getVisibleItems();
-				if (matchesKey(data, Key.up)) {
+				if (data === KEY_UP) {
 					if (visibleItems.length === 0) return;
 					cursor = cursor === 0 ? visibleItems.length - 1 : cursor - 1;
 					refresh();
 					return;
 				}
-				if (matchesKey(data, Key.down)) {
+				if (data === KEY_DOWN) {
 					if (visibleItems.length === 0) return;
 					cursor = cursor === visibleItems.length - 1 ? 0 : cursor + 1;
 					refresh();
 					return;
 				}
-				if (matchesKey(data, Key.ctrl("a"))) {
+				if (data === KEY_CTRL_A) {
 					// Toggle every model in the current visible set (search-filtered):
 					// any unselected visible model -> select all visible; else clear all visible.
 					const anyUnselected = visibleItems.some((item) => !selected.has(item.value));
@@ -473,11 +481,11 @@ async function pickMany(
 					refresh();
 					return;
 				}
-				if (matchesKey(data, Key.enter)) {
+				if (data === KEY_ENTER) {
 					if (selected.size > 0) done(Array.from(selected));
 					return;
 				}
-				if (matchesKey(data, Key.escape)) {
+				if (data === KEY_ESC) {
 					done(null);
 					return;
 				}
